@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IB Chemistry Syllabus Mapper</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #f0f7ff 0%, #e6f0ff 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            color: #1e40af;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            color: #6b7280;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .search-container {
+            max-width: 600px;
+            margin: 0 auto 2rem auto;
+        }
+
+        .search-box {
+            position: relative;
+            margin-bottom: 0.5rem;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 1rem 1rem 1rem 3rem;
+            border: 2px solid #e5e7eb;
+            border-radius: 0.5rem;
+            font-size: 1.1rem;
+            transition: all 0.2s;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #9ca3af;
+        }
+
+        .search-results-count {
+            text-align: center;
+            color: #6b7280;
+            font-size: 0.9rem;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: white;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 1.5rem;
+        }
+
+        .panel h2 {
+            font-size: 1.5rem;
+            color: #374151;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .results-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .result-item {
+            padding: 1rem;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            margin-bottom: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .result-item:hover {
+            border-color: #3b82f6;
+            background-color: #f8fafc;
+        }
+
+        .result-item.selected {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+
+        .result-topic {
+            font-weight: 600;
+            color: #1d4ed8;
+            margin-bottom: 0.5rem;
+        }
+
+        .result-content {
+            font-size: 0.9rem;
+            color: #6b7280;
+            margin-bottom: 0.5rem;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .result-level {
+            display: inline-block;
+            background: #dbeafe;
+            color: #1e40af;
+            padding: 0.25rem 0.5rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+        }
+
+        .details-section {
+            border-left: 4px solid #3b82f6;
+            padding-left: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .details-section.current {
+            border-left-color: #10b981;
+        }
+
+        .details-section h3 {
+            font-size: 1.1rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .details-section.new h3 {
+            color: #1d4ed8;
+        }
+
+        .details-section.current h3 {
+            color: #059669;
+        }
+
+        .detail-field {
+            margin-bottom: 0.75rem;
+        }
+
+        .detail-label {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .detail-content {
+            background: #f8fafc;
+            padding: 0.75rem;
+            border-radius: 0.25rem;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        .details-section.new .detail-content {
+            background: #eff6ff;
+        }
+
+        .details-section.current .detail-content {
+            background: #ecfdf5;
+        }
+
+        .new-content-warning {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 0.25rem;
+            padding: 0.75rem;
+            color: #92400e;
+            font-size: 0.9rem;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem 1rem;
+            color: #6b7280;
+        }
+
+        .empty-state svg {
+            width: 4rem;
+            height: 4rem;
+            margin: 0 auto 1rem auto;
+            color: #d1d5db;
+        }
+
+        .stats-footer {
+            text-align: center;
+            margin-top: 2rem;
+        }
+
+        .stats {
+            display: inline-flex;
+            align-items: center;
+            gap: 1.5rem;
+            background: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            font-size: 0.9rem;
+            color: #6b7280;
+        }
+
+        .loading {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 60vh;
+        }
+
+        .spinner {
+            width: 4rem;
+            height: 4rem;
+            border: 3px solid #e5e7eb;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 1rem;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .icon {
+            width: 1.5rem;
+            height: 1.5rem;
+            display: inline-block;
+        }
+
+        .icon-large {
+            width: 3rem;
+            height: 3rem;
+        }
+
+        .file-input {
+            margin-bottom: 1rem;
+            padding: 0.75rem;
+            border: 2px dashed #d1d5db;
+            border-radius: 0.5rem;
+            background: #f9fafb;
+            transition: all 0.2s;
+        }
+
+        .file-input:hover {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+
+        .file-input input[type="file"] {
+            width: 100%;
+            padding: 0.5rem;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        .load-btn {
+            padding: 0.75rem 2rem;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .load-btn:hover:not(:disabled) {
+            background: #2563eb;
+        }
+
+        .load-btn:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- File Upload Screen -->
+        <div id="fileUpload" class="loading">
+            <div style="text-align: center; max-width: 500px; margin: 0 auto;">
+                <svg class="icon-large" style="margin-bottom: 1rem;" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                </svg>
+                <h2 style="margin-bottom: 1rem; color: #1e40af;">Excelファイルをアップロードしてください</h2>
+                <p style="margin-bottom: 2rem; color: #6b7280;">
+                    IB Chemistry Syllabus Mapping Excelファイル（.xlsx）を選択してください
+                </p>
+                <div class="file-input">
+                    <input type="file" id="fileInput" accept=".xlsx,.xls" />
+                </div>
+                <button id="loadFileBtn" onclick="loadFile()" disabled class="load-btn">
+                    ファイルを読み込む
+                </button>
+            </div>
+        </div>
+
+        <!-- Loading Screen -->
+        <div id="loading" class="loading" style="display: none;">
+            <div class="spinner"></div>
+            <p style="font-size: 1.1rem; color: #6b7280;">データを読み込んでいます...</p>
+        </div>
+
+        <!-- Main App -->
+        <div id="app" style="display: none;">
+            <!-- Header -->
+            <div class="header">
+                <h1>
+                    <svg class="icon-large" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                    </svg>
+                    IB Chemistry Syllabus Mapper
+                </h1>
+                <p>
+                    新シラバス（New Syllabus）のトピック番号から対応する現行シラバス（Current Syllabus）のトピック番号を検索できます
+                </p>
+            </div>
+
+            <!-- Search Box -->
+            <div class="search-container">
+                <div class="search-box">
+                    <svg class="search-icon icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-6-6m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z"/>
+                    </svg>
+                    <input 
+                        type="text" 
+                        class="search-input"
+                        id="searchInput"
+                        placeholder="New Syllabus Topic Number を入力（例: Structure 1.1.1）"
+                    >
+                </div>
+                <p class="search-results-count" id="resultsCount">0 件の結果が見つかりました</p>
+            </div>
+
+            <div class="main-content">
+                <!-- Results List -->
+                <div class="panel">
+                    <h2>
+                        <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-6-6m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z"/>
+                        </svg>
+                        検索結果
+                    </h2>
+                    <div id="resultsList" class="results-list"></div>
+                </div>
+
+                <!-- Details Panel -->
+                <div class="panel">
+                    <h2>
+                        <svg class="icon" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                        </svg>
+                        対応関係の詳細
+                    </h2>
+                    <div id="detailsPanel">
+                        <div class="empty-state">
+                            <svg class="icon-large" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                            </svg>
+                            <p style="font-size: 1.1rem; margin-bottom: 0.5rem;">左の検索結果から項目を選択してください</p>
+                            <p style="font-size: 0.9rem;">詳細な対応関係を表示します</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats Footer -->
+            <div class="stats-footer">
+                <div class="stats">
+                    <span>総マッピング数: <strong id="totalCount">0</strong></span>
+                    <span>•</span>
+                    <span>検索結果: <strong id="filteredCount">0</strong></span>
+                </div>
+            </div>
+        </div>
+            <!-- Header -->
+            <div class="header">
+                <h1>
+                    <svg class="icon-large" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                    </svg>
+                    IB Chemistry Syllabus Mapper
+                </h1>
+                <p>
+                    新シラバス（New Syllabus）のトピック番号から対応する現行シラバス（Current Syllabus）のトピック番号を検索できます
+                </p>
+            </div>
+
+            <!-- Search Box -->
+            <div class="search-container">
+                <div class="search-box">
+                    <svg class="search-icon icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-6-6m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z"/>
+                    </svg>
+                    <input 
+                        type="text" 
+                        class="search-input"
+                        id="searchInput"
+                        placeholder="New Syllabus Topic Number を入力（例: Structure 1.1.1）"
+                    >
+                </div>
+                <p class="search-results-count" id="resultsCount">0 件の結果が見つかりました</p>
+            </div>
+
+            <div class="main-content">
+                <!-- Results List -->
+                <div class="panel">
+                    <h2>
+                        <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-6-6m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z"/>
+                        </svg>
+                        検索結果
+                    </h2>
+                    <div id="resultsList" class="results-list"></div>
+                </div>
+
+                <!-- Details Panel -->
+                <div class="panel">
+                    <h2>
+                        <svg class="icon" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                        </svg>
+                        対応関係の詳細
+                    </h2>
+                    <div id="detailsPanel">
+                        <div class="empty-state">
+                            <svg class="icon-large" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                            </svg>
+                            <p style="font-size: 1.1rem; margin-bottom: 0.5rem;">左の検索結果から項目を選択してください</p>
+                            <p style="font-size: 0.9rem;">詳細な対応関係を表示します</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats Footer -->
+            <div class="stats-footer">
+                <div class="stats">
+                    <span>総マッピング数: <strong id="totalCount">0</strong></span>
+                    <span>•</span>
+                    <span>検索結果: <strong id="filteredCount">0</strong></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let mappingData = [];
+        let filteredResults = [];
+        let selectedResult = null;
+
+        // ファイル入力の設定
+        document.getElementById('fileInput').addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            const loadBtn = document.getElementById('loadFileBtn');
+            
+            if (file && (file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' || 
+                        file.type === 'application/vnd.ms-excel' || 
+                        file.name.endsWith('.xlsx') || 
+                        file.name.endsWith('.xls'))) {
+                loadBtn.disabled = false;
+            } else {
+                loadBtn.disabled = true;
+            }
+        });
+
+        // ファイル読み込み
+        function loadFile() {
+            const fileInput = document.getElementById('fileInput');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                alert('ファイルを選択してください');
+                return;
+            }
+
+            // アップロード画面を非表示にしてローディング画面を表示
+            document.getElementById('fileUpload').style.display = 'none';
+            document.getElementById('loading').style.display = 'flex';
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {
+                        cellStyles: true,
+                        cellFormulas: true,
+                        cellDates: true,
+                        cellNF: true,
+                        sheetStubs: true
+                    });
+
+                    const sheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, {header: 1, raw: false});
+
+                    // マッピングデータを作成
+                    const mappings = [];
+                    for(let i = 5; i < jsonData.length; i++) {
+                        const row = jsonData[i];
+                        const newTopicNumber = row[3];
+                        const newContent = row[4];
+                        const currentTopic = row[6];
+                        const currentSubtopic = row[7];
+                        const currentContent = row[8];
+                        const level = row[5] || row[9];
+                        
+                        if(newTopicNumber && newTopicNumber.toString().trim() !== '') {
+                            mappings.push({
+                                newTopicNumber: newTopicNumber.toString().trim(),
+                                newContent: newContent || '',
+                                currentTopic: currentTopic || '',
+                                currentSubtopic: currentSubtopic || '',
+                                currentContent: currentContent || '',
+                                level: level || ''
+                            });
+                        }
+                    }
+
+                    mappingData = mappings;
+                    filteredResults = mappings;
+
+                    // UIを初期化
+                    initUI();
+
+                    // ローディングを非表示にしてアプリを表示
+                    document.getElementById('loading').style.display = 'none';
+                    document.getElementById('app').style.display = 'block';
+
+                } catch (error) {
+                    console.error('Error parsing Excel file:', error);
+                    alert('Excelファイルの読み込みに失敗しました。ファイル形式を確認してください。');
+                    document.getElementById('loading').style.display = 'none';
+                    document.getElementById('fileUpload').style.display = 'flex';
+                }
+            };
+
+            reader.onerror = function() {
+                alert('ファイルの読み込みに失敗しました');
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('fileUpload').style.display = 'flex';
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        // UI初期化
+        function initUI() {
+            // UIを更新
+            updateResultsList();
+            updateStats();
+
+            // 検索機能を設定
+            setupSearch();
+        }
+
+        // アプリケーション初期化（削除）
+
+        // 検索機能設定
+        function setupSearch() {
+            const searchInput = document.getElementById('searchInput');
+            searchInput.addEventListener('input', (e) => {
+                const searchTerm = e.target.value.toLowerCase();
+                
+                if (searchTerm) {
+                    filteredResults = mappingData.filter(item =>
+                        item.newTopicNumber.toLowerCase().includes(searchTerm) ||
+                        item.newContent.toLowerCase().includes(searchTerm)
+                    );
+                } else {
+                    filteredResults = mappingData;
+                }
+                
+                updateResultsList();
+                updateStats();
+            });
+        }
+
+        // 検索結果リスト更新
+        function updateResultsList() {
+            const resultsList = document.getElementById('resultsList');
+            
+            if (filteredResults.length === 0) {
+                resultsList.innerHTML = `
+                    <div class="empty-state">
+                        <svg class="icon-large" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <p>検索条件に一致する結果が見つかりませんでした</p>
+                    </div>
+                `;
+                return;
+            }
+
+            resultsList.innerHTML = filteredResults.map((result, index) => `
+                <div class="result-item" data-index="${index}" onclick="selectResult(${index})">
+                    <div class="result-topic">${result.newTopicNumber}</div>
+                    <div class="result-content">${result.newContent}</div>
+                    <div class="result-level">${result.level}</div>
+                </div>
+            `).join('');
+        }
+
+        // 結果選択
+        function selectResult(index) {
+            selectedResult = filteredResults[index];
+            
+            // 選択状態のUI更新
+            document.querySelectorAll('.result-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            document.querySelector(`[data-index="${index}"]`).classList.add('selected');
+            
+            // 詳細パネル更新
+            updateDetailsPanel();
+        }
+
+        // 詳細パネル更新
+        function updateDetailsPanel() {
+            const detailsPanel = document.getElementById('detailsPanel');
+            
+            if (!selectedResult) return;
+
+            const hasCurrentMapping = selectedResult.currentTopic && selectedResult.currentTopic.trim() !== '';
+
+            detailsPanel.innerHTML = `
+                <!-- New Syllabus Section -->
+                <div class="details-section new">
+                    <h3>New Syllabus</h3>
+                    <div class="detail-field">
+                        <div class="detail-label">Topic Number:</div>
+                        <div>${selectedResult.newTopicNumber}</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="detail-label">Content:</div>
+                        <div class="detail-content">${selectedResult.newContent}</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="detail-label">Level:</div>
+                        <span class="result-level">${selectedResult.level}</span>
+                    </div>
+                </div>
+
+                <!-- Current Syllabus Section -->
+                <div class="details-section current">
+                    <h3>Current Syllabus</h3>
+                    ${hasCurrentMapping ? `
+                        <div class="detail-field">
+                            <div class="detail-label">Topic:</div>
+                            <div>${selectedResult.currentTopic}</div>
+                        </div>
+                        <div class="detail-field">
+                            <div class="detail-label">Sub-topic:</div>
+                            <div>${selectedResult.currentSubtopic}</div>
+                        </div>
+                        ${selectedResult.currentContent ? `
+                            <div class="detail-field">
+                                <div class="detail-label">Content:</div>
+                                <div class="detail-content">${selectedResult.currentContent}</div>
+                            </div>
+                        ` : ''}
+                    ` : `
+                        <div class="new-content-warning">
+                            ⚠️ このトピックは現行シラバスに直接対応するものがない新規コンテンツです
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        // 統計更新
+        function updateStats() {
+            document.getElementById('totalCount').textContent = mappingData.length;
+            document.getElementById('filteredCount').textContent = filteredResults.length;
+            document.getElementById('resultsCount').textContent = `${filteredResults.length} 件の結果が見つかりました`;
+        }
+
+        // ページ読み込み時の初期化
+        document.addEventListener('DOMContentLoaded', function() {
+            // ファイルアップロード画面を表示
+            document.getElementById('fileUpload').style.display = 'flex';
+        });
+    </script>
+</body>
+</html>
